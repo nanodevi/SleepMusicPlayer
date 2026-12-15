@@ -1,0 +1,24 @@
+{
+  "name": "com.nanodevi.sleep-music-player",
+  "displayName": "SleepMusicPlayer",
+  "version": "1.2.0",
+  "unity": "2022.3",
+  "description": "眠境音乐歌词播放器 · nanodevi 维护版。面向 VRChat 的双语歌词、封面背景与弹幕舞台，支持独立播放器绑定和可选的多舞台下载调度。",
+  "license": "MIT",
+  "vrchatVersion": "2022.3.22",
+  "documentationUrl": "https://github.com/nanodevi/SleepMusicPlayer#readme",
+  "changelogUrl": "https://github.com/nanodevi/SleepMusicPlayer/blob/main/CHANGELOG.md",
+  "hideInEditor": false,
+  "vpmDependencies": {
+    "com.vrchat.worlds": ">=3.7.0"
+  },
+  "author": {
+    "name": "nanodevi",
+    "url": "https://github.com/nanodevi"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nanodevi/SleepMusicPlayer.git",
+    "directory": "Packages/com.nanodevi.sleep-music-player"
+  }
+}

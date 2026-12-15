@@ -1,0 +1,12 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/dist/
+/.vs/
+/.idea/
+*.csproj
+*.sln
+*.user
+*.tmp
+__pycache__/

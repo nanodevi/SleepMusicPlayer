@@ -303,7 +303,7 @@ public static class SleepMusicConfigUtility
         // 1) 自动绑定曲面文字材质（副歌词 / 歌名 / 歌手 / 翻译 / 中线）
         if (ctrl.curvedTextMat == null)
         {
-            const string pkgMatPath = "Packages/com.miaobai.sleep-music-player/Materials/Mat_CurvedUIText.mat";
+            const string pkgMatPath = "Packages/com.nanodevi.sleep-music-player/Materials/Mat_CurvedUIText.mat";
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(pkgMatPath);
             if (mat == null)
             {
@@ -311,8 +311,8 @@ public static class SleepMusicConfigUtility
                 if (sh != null)
                 {
                     mat = new Material(sh);
-                    string saveDir = AssetDatabase.IsValidFolder("Packages/com.miaobai.sleep-music-player/Materials")
-                        ? "Packages/com.miaobai.sleep-music-player/Materials"
+                    string saveDir = AssetDatabase.IsValidFolder("Packages/com.nanodevi.sleep-music-player/Materials")
+                        ? "Packages/com.nanodevi.sleep-music-player/Materials"
                         : "Assets/SleepMusicCurved";
                     if (saveDir == "Assets/SleepMusicCurved" && !AssetDatabase.IsValidFolder(saveDir))
                         AssetDatabase.CreateFolder("Assets", "SleepMusicCurved");
@@ -405,7 +405,7 @@ public static class SleepMusicConfigUtility
 
     private static Mesh GetOrCreateSubdividedQuadMesh()
     {
-        const string pkgMeshPath = "Packages/com.miaobai.sleep-music-player/Materials/QuadSubdiv32.asset";
+        const string pkgMeshPath = "Packages/com.nanodevi.sleep-music-player/Materials/QuadSubdiv32.asset";
         Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(pkgMeshPath);
         if (existing != null) return existing;
 
@@ -449,7 +449,7 @@ public static class SleepMusicConfigUtility
 
         try
         {
-            if (AssetDatabase.IsValidFolder("Packages/com.miaobai.sleep-music-player/Materials"))
+            if (AssetDatabase.IsValidFolder("Packages/com.nanodevi.sleep-music-player/Materials"))
             {
                 AssetDatabase.CreateAsset(mesh, pkgMeshPath);
                 AssetDatabase.SaveAssets();
@@ -483,7 +483,7 @@ public static class SleepMusicConfigUtility
         if (dm.overlayRoot == null) dm.overlayRoot = dm.gameObject;
         if (dm.danmakuGpuMaterial == null)
         {
-            Material dmMat = AssetDatabase.LoadAssetAtPath<Material>("Packages/com.miaobai.sleep-music-player/Materials/Mat_DanmakuGPU.mat");
+            Material dmMat = AssetDatabase.LoadAssetAtPath<Material>("Packages/com.nanodevi.sleep-music-player/Materials/Mat_DanmakuGPU.mat");
             if (dmMat == null) dmMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_DanmakuGPU.mat");
             if (dmMat != null) dm.danmakuGpuMaterial = dmMat;
         }
@@ -1564,8 +1564,8 @@ public class SleepMusicSettingsWindow : EditorWindow
 /// <summary>快捷菜单：在场景层级中一键生成纯歌词封面舞台或完整播放器。</summary>
 public static class SleepMusicPrefabMenu
 {
-    private const string StageOnlyPrefabPath = "Packages/com.miaobai.sleep-music-player/Prefabs/SleepMusicStage (Lyrics & Cover Only).prefab";
-    private const string PackagePrefabPath = "Packages/com.miaobai.sleep-music-player/Prefabs/SleepMusicPlayer (All-in-One).prefab";
+    private const string StageOnlyPrefabPath = "Packages/com.nanodevi.sleep-music-player/Prefabs/SleepMusicStage (Lyrics & Cover Only).prefab";
+    private const string PackagePrefabPath = "Packages/com.nanodevi.sleep-music-player/Prefabs/SleepMusicPlayer (All-in-One).prefab";
 
     [MenuItem("GameObject/眠境音乐播放器/创建纯歌词与封面舞台（无控件栏，适配任意播放器）", false, 9)]
     [MenuItem("Tools/眠境音乐播放器/创建纯歌词与封面舞台（无控件栏）", false, 0)]
