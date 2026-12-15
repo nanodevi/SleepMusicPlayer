@@ -226,6 +226,10 @@ public class SleepDanmakuOverlay : UdonSharpBehaviour
             if (danmakuPool[i] != null)
             {
                 _slotRects[i] = danmakuPool[i].rectTransform;
+                // 预制体按槽位递增 Z，轮到后排文字时会被 ProTV 屏幕遮住。
+                Vector3 pos = _slotRects[i].localPosition;
+                pos.z = 0f;
+                _slotRects[i].localPosition = pos;
                 if (danmakuGpuMaterial != null) danmakuPool[i].material = danmakuGpuMaterial;
                 danmakuPool[i].gameObject.SetActive(false);
             }

@@ -1,4 +1,4 @@
-// 歌词大屏流体光晕背景着色器：通过硬件 MipMap 预滤波 + 36 点黄金角采样彻底消除封面文字重影。
+// 从封面低分辨率 Mip 取样，保持原图比例并对歌词区域压暗。
 Shader "SleepSanctuary/GPU/MusicAmbientBackdrop"
 {
     Properties
@@ -7,8 +7,9 @@ Shader "SleepSanctuary/GPU/MusicAmbientBackdrop"
         _HasCover ("封面淡入权重", Range(0, 1)) = 0
         _BaseTint ("暗炭底色", Color) = (0.065, 0.068, 0.085, 1)
         _WarmGlow ("暖琥珀点缀色", Color) = (0.92, 0.64, 0.36, 1)
-        _BlurRadius ("流体模糊半径", Range(0.05, 0.35)) = 0.24
-        _MipLevel ("背景采样 Mip 层级", Range(3.0, 7.0)) = 6.0
+        _BlurRadius ("封面柔焦半径", Range(0.05, 0.35)) = 0.24
+        _MipLevel ("背景采样 Mip 层级", Range(3.0, 7.0)) = 5.0
+        _StageAspect ("画布宽高比", Float) = 1.777778
         _DimFactor ("护眼压暗系数", Range(0.1, 0.7)) = 0.36
         _CurveAngle ("曲面屏总弧度 (rad)", Range(-1.58, 1.58)) = 0.0
         _StageWidth ("舞台画布宽度 (px)", Float) = 1920.0
@@ -50,6 +51,7 @@ Shader "SleepSanctuary/GPU/MusicAmbientBackdrop"
             float _DimFactor;
             float _CurveAngle;
             float _StageWidth;
+            float _StageAspect;
             float4 _MeshRect;
 
             v2f vert(appdata v)
@@ -78,62 +80,42 @@ Shader "SleepSanctuary/GPU/MusicAmbientBackdrop"
                 return o;
             }
 
+            float3 CoverSample(float2 uv)
+            {
+                return tex2Dlod(_MainTex, float4(saturate(uv), 0.0, _MipLevel)).rgb;
+            }
+
+            // 五阶二项式核 [1,4,6,4,1]，双线性过滤合并相邻样本。
+            float3 SoftCover(float2 uv)
+            {
+                float2 crop = min(1.0, float2(_StageAspect, rcp(max(_StageAspect, 0.01))));
+                float2 p = 0.5 + (uv - 0.5) * crop * 0.92;
+                float2 dx = float2(_BlurRadius * 0.3125, 0);
+                float2 dy = dx.yx;
+                float3 center = CoverSample(p);
+                float3 sides = CoverSample(p - dx) + CoverSample(p + dx)
+                             + CoverSample(p - dy) + CoverSample(p + dy);
+                float3 corners = CoverSample(p - dx - dy) + CoverSample(p - dx + dy)
+                               + CoverSample(p + dx - dy) + CoverSample(p + dx + dy);
+                return (center * 36.0 + sides * 30.0 + corners * 25.0) / 256.0;
+            }
+
             fixed4 frag(v2f i) : SV_Target
             {
                 float2 uv = i.uv;
-
-                // 轻柔的流体域扭曲，让封面色彩自然呼吸流动
-                float t = _Time.y * 0.12;
-                float2 warp = float2(
-                    sin(uv.y * 3.14159 + t) * 0.06 + cos(uv.x * 2.4 - t * 0.7) * 0.04,
-                    cos(uv.x * 3.14159 - t * 0.8) * 0.06 + sin(uv.y * 2.4 + t) * 0.04
-                );
-                float2 suv = saturate(uv * 0.68 + 0.16 + warp);
-
-                // 高阶 MipMap + 36 点黄金角圆盘采样：连续平滑融合，杜绝文字封面叠字重影
-                float3 acc = float3(0, 0, 0);
-                float wSum = 0.0;
-                for (int k = 0; k < 36; k++)
-                {
-                    float fk = (float)k;
-                    float fracK = (fk + 0.5) / 36.0;
-                    float rad = sqrt(fracK) * _BlurRadius;
-                    float ang = fk * 2.39996323;
-                    float2 tapUV = saturate(suv + float2(cos(ang), sin(ang)) * rad);
-                    float w = exp(-2.2 * fracK);
-
-                    float3 cFine = tex2Dlod(_MainTex, float4(tapUV, 0.0, _MipLevel)).rgb;
-                    float3 cAura = tex2Dlod(_MainTex, float4(tapUV, 0.0, _MipLevel + 1.2)).rgb;
-                    acc += lerp(cFine, cAura, 0.45) * w;
-                    wSum += w;
-                }
-                acc /= max(wSum, 0.0001);
-
-                // 柔和压缩亮度极值并适度提纯色相
-                float luma = dot(acc, float3(0.299, 0.587, 0.114));
-                float softLuma = smoothstep(0.0, 1.0, luma) * 0.75 + 0.08;
-                acc = saturate(softLuma + (acc - luma) * 1.35);
-
-                // 无封面时的暖光待机渐变
-                float2 p = uv - float2(0.28, 0.52);
-                float warmBlob = exp(-dot(p * float2(1.4, 2.2), p * float2(1.4, 2.2)) * 2.2);
-                float3 idleCol = _BaseTint.rgb + _WarmGlow.rgb * warmBlob * 0.14;
-
-                float3 artCol = lerp(_BaseTint.rgb, acc * _DimFactor + _WarmGlow.rgb * 0.035, 0.86);
-                float3 col = lerp(idleCol, artCol, _HasCover);
-
-                // 四周暗角与右侧歌词区压暗，确保文字高对比清晰可读
-                float vig = smoothstep(1.15, 0.25, length((uv - 0.5) * float2(1.1, 1.3)));
-                float rightDark = lerp(1.0, 0.68, smoothstep(0.30, 0.62, uv.x));
-                col *= lerp(0.55, 1.0, vig) * rightDark;
-
-                // GPU SDF 圆角外框与细腻磨砂描边
-                float2 q = abs(uv - 0.5) - float2(0.482, 0.468);
-                float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.018;
-                float alpha = smoothstep(0.004, -0.004, d);
-                col += float3(0.95, 0.90, 0.84) * smoothstep(0.005, 0.0, abs(d)) * 0.18;
-
-                return fixed4(col, alpha * 0.98);
+                float2 p = (uv - float2(0.23, 0.62)) * float2(1.65, 1.15);
+                float halo = exp2(-4.0 * dot(p, p));
+                float3 idle = _BaseTint.rgb + _WarmGlow.rgb * (0.018 + 0.115 * halo);
+                float3 art = SoftCover(uv);
+                float luma = dot(art, float3(0.2126, 0.7152, 0.0722));
+                art = max(0.0, lerp(luma.xxx, art, 1.24));
+                art *= _DimFactor * (1.0 + 0.28 * halo) / (1.0 + 1.45 * luma);
+                float3 col = lerp(idle, _BaseTint.rgb + art, saturate(_HasCover));
+                float2 edge = (uv - 0.5) * float2(1.12, 1.36);
+                col *= 1.0 - 0.42 * smoothstep(0.08, 0.74, dot(edge, edge));
+                col *= 1.0 - 0.54 * smoothstep(0.16, 0.51, uv.x);
+                col *= 0.74 + 0.26 * smoothstep(0.1, 0.52, uv.y);
+                return fixed4(col, 1.0);
             }
             ENDCG
         }

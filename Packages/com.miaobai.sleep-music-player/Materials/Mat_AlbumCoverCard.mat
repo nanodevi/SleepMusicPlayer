@@ -16,7 +16,7 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2999
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -30,7 +30,10 @@ Material:
     m_Ints: []
     m_Floats:
     - _CornerRadius: 0.085
+    - _CurveAngle: 0
     - _HasCover: 0
+    - _StageWidth: 1920
     m_Colors:
+    - _MeshRect: {r: 0, g: 0, b: 0, a: 0}
     - _RimColor: {r: 0.95, g: 0.74, b: 0.47999996, a: 0.55}
   m_BuildTextureStacks: []
