@@ -1,4 +1,4 @@
-"""Build the tracked Unity package, checksum and VPM listing from the repository root."""
+"""Build the tracked Unity package, checksum for the central listing from the repository root."""
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -38,19 +38,4 @@ with ZipFile(archive, "w") as z:
 
 digest = sha256(archive.read_bytes()).hexdigest()
 archive.with_suffix(".zip.sha256").write_bytes(f"{digest}  {archive.name}\n".encode())
-index = root / "docs" / "index.json"
-index.parent.mkdir(exist_ok=True)
-listing = json.loads(index.read_bytes()) if index.exists() else {
-    "name": "nanodevi · SleepMusicPlayer",
-    "id": "com.nanodevi.sleep-music-vpm",
-    "url": "https://nanodevi.github.io/SleepMusicPlayer/index.json",
-    "author": "nanodevi",
-    "packages": {package: {"versions": {}}},
-}
-versions = listing["packages"][package]["versions"]
-release = dict(manifest, zipSHA256=digest)
-if version in versions and versions[version] != release:
-    raise SystemExit("Existing listing entry differs. Bump the version before publishing changes.")
-versions[version] = release
-index.write_bytes((json.dumps(listing, ensure_ascii=False, indent=2) + "\n").encode())
 print(f"{archive.name}  {len(names)} files  SHA256 {digest}")

@@ -2,14 +2,14 @@
 
 由 [nanodevi](https://github.com/nanodevi) 维护的 VRChat 眠境音乐歌词播放器，基于 [SleepMusicPlayer-VPM 1.1.16](https://github.com/vrc-lpos/SleepMusicPlayer-VPM/releases/tag/v1.1.16)。提供双语歌词、逐字上色、封面背景和弹幕，可配合已有的视频播放器使用。
 
-**[添加 VPM 源](https://nanodevi.github.io/SleepMusicPlayer/)** · [下载 1.2.0](https://github.com/nanodevi/SleepMusicPlayer/releases/tag/v1.2.0) · [更新日志](CHANGELOG.md)
+**[添加 VPM 源](https://nanodevi.github.io/vpm/)** · [下载 1.2.0](https://github.com/nanodevi/SleepMusicPlayer/releases/tag/v1.2.0) · [更新日志](CHANGELOG.md)
 
 ## 安装
 
-在 VCC 或 ALCOM 的仓库管理中添加以下地址，确认仓库名称为 **nanodevi · SleepMusicPlayer**。打开世界项目的包管理，搜索 `SleepMusicPlayer` 并安装。
+在 VCC 或 ALCOM 的仓库管理中添加以下地址，确认仓库名称为 **幻梦幻不梦蝶 · nanodevi**。打开世界项目的包管理，搜索 `SleepMusicPlayer` 并安装。
 
 ```text
-https://nanodevi.github.io/SleepMusicPlayer/index.json
+https://nanodevi.github.io/vpm/index.json
 ```
 
 如果项目中已有原版，请先按下方迁移步骤操作。请勿把 GitHub 自动生成的 Source code 压缩包当作 VPM 安装包。
@@ -37,7 +37,7 @@ https://nanodevi.github.io/SleepMusicPlayer/index.json
 
 ## 本地打包
 
-在干净的工作区中更新包清单的版本和下载地址，编写更新日志，然后从仓库根目录运行 `python scripts/build_vpm.py`。脚本会生成 `dist/` 下的安装包和校验文件，并保留 `docs/index.json` 中的历史版本。发布时将安装包与校验文件附到对应的 GitHub Release，再核对 Pages 安装源。
+在干净的工作区中更新包清单的版本和下载地址，编写更新日志，然后从仓库根目录运行 `python scripts/build_vpm.py`。脚本会生成 `dist/` 下的安装包和校验文件。将 ZIP、校验文件与包内的 `package.json` 附到对应的 GitHub Release，再在 [统一源仓库](https://github.com/nanodevi/vpm) 运行 `python scripts/update.py` 并提交清单。
 
 ## 来源与许可
 
