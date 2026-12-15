@@ -20,5 +20,6 @@
     "type": "git",
     "url": "https://github.com/nanodevi/SleepMusicPlayer.git",
     "directory": "Packages/com.nanodevi.sleep-music-player"
-  }
+  },
+  "url": "https://github.com/nanodevi/SleepMusicPlayer/releases/download/v1.2.0/com.nanodevi.sleep-music-player-1.2.0.zip"
 }

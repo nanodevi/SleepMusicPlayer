@@ -2,7 +2,17 @@
 
 由 [nanodevi](https://github.com/nanodevi) 维护的 VRChat 眠境音乐歌词播放器，基于 [SleepMusicPlayer-VPM 1.1.16](https://github.com/vrc-lpos/SleepMusicPlayer-VPM/releases/tag/v1.1.16)。提供双语歌词、逐字上色、封面背景和弹幕，可配合已有的视频播放器使用。
 
-当前为 **1.2.0 开发版**，尚未发布 GitHub Release 或 VCC 安装源。详见 [更新日志](CHANGELOG.md)。
+**[添加 VPM 源](https://nanodevi.github.io/SleepMusicPlayer/)** · [下载 1.2.0](https://github.com/nanodevi/SleepMusicPlayer/releases/tag/v1.2.0) · [更新日志](CHANGELOG.md)
+
+## 安装
+
+在 VCC 或 ALCOM 的仓库管理中添加以下地址，确认仓库名称为 **nanodevi · SleepMusicPlayer**。打开世界项目的包管理，搜索 `SleepMusicPlayer` 并安装。
+
+```text
+https://nanodevi.github.io/SleepMusicPlayer/index.json
+```
+
+如果项目中已有原版，请先按下方迁移步骤操作。请勿把 GitHub 自动生成的 Source code 压缩包当作 VPM 安装包。
 
 ## 在 Unity 中使用
 
@@ -21,9 +31,13 @@
 
 ## 集成注意事项
 
-- 推荐使用纯舞台预制体。上游预制体引用了外部字体，若文字组件的 Font 为空，请指定支持目标语言的字体。
+- 推荐使用纯舞台预制体。默认使用 Unity 内置字体。为保证多语言字形覆盖，可按项目需要指定支持目标语言的字体。
 - 完整播放器预制体还引用 VizVid 和外部 UI 资源。只安装 Worlds SDK 不能保证这些引用都能解析。
 - 多舞台下载调度默认关闭。只有宿主提供调度器时才开启 `coordinateDownloads`。宿主通过 `SetExternalUrl` 提供当前地址，按 `_TextPriority` 选取任务并调用 `_DispatchStageText` 和 `_DispatchCover`，通过 `GetMediaTitle`、`_TitleErrors` 读取标题与错误状态。宿主的点歌队列和场景不包含在本包中。
+
+## 本地打包
+
+在干净的工作区中更新包清单的版本和下载地址，编写更新日志，然后从仓库根目录运行 `python scripts/build_vpm.py`。脚本会生成 `dist/` 下的安装包和校验文件，并保留 `docs/index.json` 中的历史版本。发布时将安装包与校验文件附到对应的 GitHub Release，再核对 Pages 安装源。
 
 ## 来源与许可
 

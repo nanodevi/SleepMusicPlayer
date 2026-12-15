@@ -1,8 +1,8 @@
 # 更新日志
 
-## 1.2.0（未发布）
+## 1.2.0
 
-首个由 nanodevi 独立维护的开发版本。以下改动以原版 1.1.16 为基准。
+首个由 nanodevi 独立维护的 [VPM 正式版本](https://github.com/nanodevi/SleepMusicPlayer/releases/tag/v1.2.0)。以下改动以原版 1.1.16 为基准。
 
 ### 歌词显示
 
@@ -25,6 +25,7 @@
 
 - 显示名改为 `SleepMusicPlayer`，包 ID 从 `com.miaobai.sleep-music-player` 改为 `com.nanodevi.sleep-music-player`。更新编辑器查找材质、网格和预制体的路径。
 - 保留原资源 GUID 与脚本类型，方便已有场景迁移。请勿同时安装两个包。
+- 两个预制体中原本缺失的外部字体引用改用 Unity 内置字体。完整播放器仍需 VizVid 和配套资源。
 
 ## 1.1.16（上游基线）
 

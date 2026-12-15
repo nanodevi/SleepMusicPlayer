@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SleepMusicPlayer · nanodevi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 24% 0%,#353043,transparent 60%),#12151e;color:#faf4ea;font:16px/1.75 system-ui,sans-serif}
+main{width:min(44rem,90vw);padding:3rem 0}
+h1{font-size:clamp(1.9rem,8vw,4rem);letter-spacing:-.045em;line-height:1.1;margin:.3em 0}
+p{color:#cccbd4}small,a{color:#ffd293}small{letter-spacing:.13em}
+nav{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:2rem 0}
+nav a,button{display:inline-block;border:1px solid #6e6060;border-radius:.65rem;padding:.65em 1em;text-decoration:none;font:inherit;cursor:pointer}
+nav a{background:#ffd293;color:#211a18;font-weight:600}button{color:#ffe6c4;background:#292531}
+code{display:block;overflow-wrap:anywhere;background:#0f111a;padding:1em;border-radius:.65rem;color:#f4deb8}
+footer{margin-top:2rem}footer a{margin-right:1em}
+</style>
+<main>
+<small>NANODEVI &nbsp; / &nbsp; VRCHAT WORLDS</small>
+<h1>SleepMusicPlayer</h1>
+<p>眠境音乐歌词播放器 · 双语歌词、封面柔焦背景与弹幕</p>
+<nav>
+<a href="vcc://vpm/addRepo?url=https%3A%2F%2Fnanodevi.github.io%2FSleepMusicPlayer%2Findex.json">添加到 VCC / ALCOM</a>
+<button type="button" id="copy">复制安装源地址</button>
+</nav>
+<code id="url">https://nanodevi.github.io/SleepMusicPlayer/index.json</code>
+<p>添加仓库后，在世界项目中搜索 SleepMusicPlayer 并安装。如果已安装原版，请先阅读迁移说明。两个版本共用资源 GUID，不能同时安装。</p>
+<footer>
+<a href="https://github.com/nanodevi/SleepMusicPlayer#readme">安装与迁移</a>
+<a href="https://github.com/nanodevi/SleepMusicPlayer/releases/latest">最新版本</a>
+<a href="index.json">VPM 清单</a>
+</footer>
+</main>
+<script>
+document.querySelector('#copy').onclick=async function(){
+  try{await navigator.clipboard.writeText(document.querySelector('#url').textContent);this.textContent='已复制'}
+  catch{this.textContent='请手动复制下方地址'}
+}
+</script>
+</html>
