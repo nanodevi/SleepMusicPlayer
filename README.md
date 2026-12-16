@@ -2,7 +2,7 @@
 
 由 [nanodevi](https://github.com/nanodevi) 维护的 VRChat 眠境音乐歌词播放器，基于 [SleepMusicPlayer-VPM 1.1.16](https://github.com/vrc-lpos/SleepMusicPlayer-VPM/releases/tag/v1.1.16)。提供双语歌词、逐字上色、封面背景和弹幕，可配合已有的视频播放器使用。
 
-**[添加 VPM 源](https://nanodevi.github.io/vpm/)** · [下载 1.2.0](https://github.com/nanodevi/SleepMusicPlayer/releases/tag/v1.2.0) · [更新日志](CHANGELOG.md)
+**[添加 VPM 源](https://nanodevi.github.io/vpm/)** · [下载 1.2.1](https://github.com/nanodevi/SleepMusicPlayer/releases/tag/v1.2.1) · [更新日志](CHANGELOG.md)
 
 ## 安装
 
@@ -19,7 +19,8 @@ https://nanodevi.github.io/vpm/index.json
 - 包 ID 为 `com.nanodevi.sleep-music-player`，源码位于 [Packages/com.nanodevi.sleep-music-player](Packages/com.nanodevi.sleep-music-player)。
 - 使用 Unity 2022.3 和 VRChat Worlds SDK 3.7.0 或更高版本。测试项目使用 Unity 2022.3.22f1 和 Worlds SDK 3.10.4。
 - 新项目可将上述包目录完整复制到 Unity 项目的 `Packages/` 下，保留所有 `.meta` 文件。已有原版的项目请先阅读下方迁移说明。
-- 在 Unity 的「Tools → 眠境音乐播放器」中创建纯歌词与封面舞台，拖入已有播放器进行绑定。通过「接口与音乐池一键配置」设置接口、世界 ID 和槽位。请使用与接口格式匹配的服务。
+- 在 Unity 的「Tools → 眠境音乐播放器」中创建纯歌词与封面舞台，拖入已有播放器进行绑定。通过「接口与音乐池一键配置」设置接口、世界 ID 和槽位。没有舞台时，可在配置窗口点击「查找或创建舞台并自动绑定」。请使用与接口格式匹配的服务。
+- 搭配 [ProTV Enhancer 1.0.1](https://github.com/nanodevi/ProTVEnhancer) 或更高版本，选中 ProTV 后可使用「Tools → 幻梦幻不梦蝶 → ProTV 增强 → 一键安装控制台与 SleepMusic」。
 
 ## 从原版迁移
 
