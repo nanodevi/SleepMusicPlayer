@@ -1408,7 +1408,6 @@ public class SleepMusicSettingsWindow : EditorWindow
     private SleepMusicLyricsController _target;
     private Vector2 _scroll;
 
-    [MenuItem("Tools/眠境音乐播放器/一键自动绑定场景任意播放器", false, 11)]
     public static void AutoBindCurrentScenePlayer()
     {
         SleepMusicLyricsController ctrl = SleepMusicConfigUtility.FindSceneController();
@@ -1463,7 +1462,15 @@ public class SleepMusicSettingsWindow : EditorWindow
 
         if (_target == null)
         {
-            EditorGUILayout.HelpBox("当前场景未找到 SleepMusicLyricsController，请先打开包含音乐播放器的场景。", MessageType.Warning);
+            EditorGUILayout.HelpBox("请选择已有舞台，或创建纯歌词与封面舞台并自动绑定播放器。", MessageType.Info);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                if (GUILayout.Button("查找或创建舞台并自动绑定", GUILayout.Height(28)))
+                {
+                    AutoBindCurrentScenePlayer();
+                    FindController();
+                }
+            }
             EditorGUILayout.EndScrollView();
             return;
         }
@@ -1555,7 +1562,7 @@ public class SleepMusicSettingsWindow : EditorWindow
 }
 
 
-/// <summary>快捷菜单：在场景层级中一键生成纯歌词封面舞台或完整播放器。</summary>
+/// <summary>舞台创建菜单和播放器预制件辅助方法。</summary>
 public static class SleepMusicPrefabMenu
 {
     private const string StageOnlyPrefabPath = "Packages/com.nanodevi.sleep-music-player/Prefabs/SleepMusicStage (Lyrics & Cover Only).prefab";
@@ -1577,14 +1584,19 @@ public static class SleepMusicPrefabMenu
         Debug.Log("[眠境音乐播放器] 已创建纯歌词与封面舞台（无底部控件栏）。直接拖到任意播放器物体下成为子物体，或在 Inspector 拖拽目标播放器即可自动绑定！");
     }
 
-    [MenuItem("GameObject/眠境音乐播放器/创建完整版播放器（含双排胶囊控件栏）", false, 10)]
-    [MenuItem("Tools/眠境音乐播放器/在场景中创建完整版播放器", false, 1)]
+    // 保留原有脚本调用入口。完整播放器还需要 VizVid 和外部 UI 资源。
     public static void CreatePlayerInScene()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PackagePrefabPath);
         if (prefab == null)
         {
             EditorUtility.DisplayDialog("未找到预制体", "请确认包内预制体存在：" + PackagePrefabPath, "确定");
+            return;
+        }
+        foreach (var child in prefab.GetComponentsInChildren<Transform>(true))
+        {
+            if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0) continue;
+            Debug.LogError("[眠境音乐播放器] 完整播放器缺少脚本，请检查 VizVid 和外部 UI 依赖。已有播放器可使用纯歌词与封面舞台。", prefab);
             return;
         }
         GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
