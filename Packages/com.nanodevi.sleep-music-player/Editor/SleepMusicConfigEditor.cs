@@ -15,7 +15,7 @@ using VRC.Udon;
 /// <summary>
 /// 眠境音乐池配置核心逻辑：负责按模板一键生成并同步所有 VRCUrl 到 Udon 组件与输入框。
 /// </summary>
-public static class SleepMusicConfigUtility
+public static partial class SleepMusicConfigUtility
 {
     public const string DefaultDomain = "https://api.kipfel.link";
     public const string DefaultWorldId = "ktv";
@@ -46,7 +46,15 @@ public static class SleepMusicConfigUtility
     {
         if (ctrl == null) return;
 
+        if (!TryEndpoint(ctrl, out var domain, out var path, out var error))
+        {
+            Debug.LogError("[眠境音乐配置] " + error, ctrl);
+            return;
+        }
         Undo.RecordObject(ctrl, "一键替换眠境音乐接口与池配置");
+        string previous = ctrl.fixedInputPrefix?.Get();
+        ctrl.apiDomain = domain;
+        ctrl.directPathTemplate = path;
 
         int count = Mathf.Clamp(ctrl.poolCapacity, 1, 500);
         ctrl.poolCapacity = count;
@@ -65,23 +73,15 @@ public static class SleepMusicConfigUtility
             ctrl.coverGpuUrls[i] = new VRCUrl(BuildUrl(ctrl.apiDomain, ctrl.coverPathTemplate, ctrl.worldId, ctrl.poolName, i));
         }
 
-        // 同步更新场景输入框的默认前缀
-        if (ctrl.urlInputField != null)
-        {
-            Undo.RecordObject(ctrl.urlInputField, "同步音乐输入框默认前缀");
-            ctrl.urlInputField.SetUrl(ctrl.fixedInputPrefix);
-            EditorUtility.SetDirty(ctrl.urlInputField);
-        }
+        SyncPlayerInput(ctrl, previous);
 
         // 将 Proxy 字段同步写入底层 UdonBehaviour（同步前自动清理无效跨预制体 Proxy 引用，防止 UdonSharpBehaviourSerializer 空引用）
         SafeCopyProxyToUdon(ctrl);
         EditorUtility.SetDirty(ctrl);
         if (ctrl.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(ctrl.gameObject.scene);
 
-        Debug.Log("[眠境音乐配置] 一键替换完成 | 域名: " + ctrl.apiDomain +
-                  " | 世界: " + ctrl.worldId +
-                  " | 池: " + ctrl.poolName +
-                  " | 槽位数: " + count);
+        PlayerSynced?.Invoke(ctrl);
+        Debug.Log("[眠境音乐配置] 已同步接口与 " + count + " 个音乐池槽位。", ctrl);
     }
 
     /// <summary>恢复默认 Kipfel 接口与 100 槽位音乐池配置。</summary>
@@ -105,7 +105,8 @@ public static class SleepMusicConfigUtility
     /// </summary>
     public static void BindFromTargetObject(SleepMusicLyricsController ctrl, GameObject targetRoot)
     {
-        if (ctrl == null || targetRoot == null) return;
+        if (!ctrl || !targetRoot || !ctrl.gameObject.scene.IsValid() ||
+            targetRoot.scene != ctrl.gameObject.scene) return;
         Undo.RecordObject(ctrl, "拖拽绑定指定播放器");
 
         // 1) 在目标播放器子树中查找核心 UdonSharpBehaviour，并直接绑定其底层 UdonBehaviour（避免跨预制体 Proxy 序列化报错）
@@ -144,18 +145,6 @@ public static class SleepMusicConfigUtility
         BaseVRCVideoPlayer[] vps = targetRoot.GetComponentsInChildren<BaseVRCVideoPlayer>(true);
         ctrl.videoPlayers = vps;
 
-        // 3) 自动绑定目标播放器内的 VRCUrlInputField 与提交事件，并自动填充默认直链前缀（若当前为空）
-        VRCUrlInputField foundInput = targetRoot.GetComponentInChildren<VRCUrlInputField>(true);
-        if (foundInput == null) foundInput = Object.FindObjectOfType<VRCUrlInputField>(true);
-        if (foundInput != null)
-        {
-            ctrl.urlInputField = foundInput;
-            TryExtractSubmitEvent(foundInput, ctrl, out UdonBehaviour submitTarget, out string submitEvent);
-            ctrl.playerSubmitTarget = submitTarget;
-            ctrl.playerSubmitEvent = submitEvent;
-            EnsureInputPrefixInitialized(ctrl);
-        }
-
         // 4) 自动绑定弹幕叠加层（若尚未指定，优先在自身子树、目标播放器子树及全场景查找）
         if (ctrl.danmakuOverlay == null)
         {
@@ -170,8 +159,7 @@ public static class SleepMusicConfigUtility
             AutoFitToTargetScreen(ctrl, targetRoot);
         }
 
-        SafeCopyProxyToUdon(ctrl);
-        EditorUtility.SetDirty(ctrl);
+        FinishBinding(ctrl, targetRoot);
         if (ctrl.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(ctrl.gameObject.scene);
 
         string ctrlName = ctrl.playerController != null
@@ -299,6 +287,7 @@ public static class SleepMusicConfigUtility
     public static void EnsureCurvedAssetsAndLayout(SleepMusicLyricsController ctrl)
     {
         if (ctrl == null) return;
+        EnsureTranslationRows(ctrl);
 
         // 1) 自动绑定曲面文字材质（副歌词 / 歌名 / 歌手 / 翻译 / 中线）
         if (ctrl.curvedTextMat == null)
@@ -932,6 +921,13 @@ public static class SleepMusicConfigUtility
             if (level == MessageType.Info) level = MessageType.Warning;
         }
 
+        foreach (string warning in SetupWarnings(ctrl))
+        {
+            sb.AppendLine("• " + warning);
+            warnings++;
+            if (level == MessageType.Info) level = MessageType.Warning;
+        }
+
         if (warnings == 0)
         {
             return "诊断通过：播放器绑定、屏幕朝向、GPU 材质与音乐池均正常（" + (ctrl.stageOnlyMode ? "纯歌词封面舞台模式" : "完整控制栏模式") + "）。";
@@ -1061,6 +1057,24 @@ public static class SleepMusicConfigUtility
     public static void AutoBindAnyPlayer(SleepMusicLyricsController ctrl)
     {
         if (ctrl == null) return;
+        var current = ctrl.rawUdonPlayer ? ctrl.rawUdonPlayer.gameObject : null;
+        var candidates = new List<GameObject>();
+        foreach (var behaviour in Object.FindObjectsOfType<UdonSharpBehaviour>(true))
+        {
+            if (!behaviour || behaviour.gameObject.scene != ctrl.gameObject.scene ||
+                behaviour.GetType().FullName != "ArchiTech.ProTV.TVManager") continue;
+            if (ctrl.transform.IsChildOf(behaviour.transform) || current == behaviour.gameObject)
+            {
+                BindFromTargetObject(ctrl, behaviour.gameObject);
+                return;
+            }
+            candidates.Add(behaviour.gameObject);
+        }
+        if (candidates.Count > 1 && !current)
+        {
+            Debug.LogWarning("场景中有多台 ProTV，请将目标播放器拖入绑定区。", ctrl);
+            return;
+        }
         Undo.RecordObject(ctrl, "一键自动绑定任意视频播放器");
 
         // 1) 自动发现主流或自定义 UdonSharp 播放器核心脚本，并直接绑定其底层 UdonBehaviour（彻底避免跨预制体 Proxy 序列化报错）
@@ -1081,7 +1095,8 @@ public static class SleepMusicConfigUtility
         Component anchorComp = (Component)ctrl.rawUdonPlayer ?? (Component)ctrl.playerController;
         if (anchorComp != null)
         {
-            playerRoot = anchorComp.transform.root != null ? anchorComp.transform.root.gameObject : anchorComp.gameObject;
+            playerRoot = detectedCtrl && detectedCtrl.GetType().FullName == "ArchiTech.ProTV.TVManager"
+                ? anchorComp.gameObject : anchorComp.transform.root.gameObject;
             foundPlayers.AddRange(anchorComp.GetComponentsInChildren<BaseVRCVideoPlayer>(true));
             if (foundPlayers.Count == 0 && playerRoot != null)
             {
@@ -1098,45 +1113,12 @@ public static class SleepMusicConfigUtility
         }
         ctrl.videoPlayers = foundPlayers.ToArray();
 
-        // 3) 无论是否纯舞台模式，均自动绑定播放器输入框与提交事件，并初始化默认直链前缀
-        if (ctrl.urlInputField == null)
-        {
-            if (playerRoot != null) ctrl.urlInputField = playerRoot.GetComponentInChildren<VRCUrlInputField>(true);
-            if (ctrl.urlInputField == null) ctrl.urlInputField = Object.FindObjectOfType<VRCUrlInputField>(true);
-        }
-        if (ctrl.urlInputField != null)
-        {
-            if (ctrl.playerSubmitTarget == null || string.IsNullOrEmpty(ctrl.playerSubmitEvent))
-            {
-                TryExtractSubmitEvent(ctrl.urlInputField, ctrl, out UdonBehaviour submitTarget, out string submitEvent);
-                if (submitTarget != null && !string.IsNullOrEmpty(submitEvent))
-                {
-                    ctrl.playerSubmitTarget = submitTarget;
-                    ctrl.playerSubmitEvent = submitEvent;
-                }
-            }
-            EnsureInputPrefixInitialized(ctrl);
-        }
-        // 3.5) 自动绑定场景中的弹幕叠加层
         if (ctrl.danmakuOverlay == null)
         {
             ctrl.danmakuOverlay = ctrl.GetComponentInChildren<SleepDanmakuOverlay>(true);
             if (ctrl.danmakuOverlay == null && playerRoot != null) ctrl.danmakuOverlay = playerRoot.GetComponentInChildren<SleepDanmakuOverlay>(true);
             if (ctrl.danmakuOverlay == null) ctrl.danmakuOverlay = Object.FindObjectOfType<SleepDanmakuOverlay>(true);
         }
-        else
-        {
-            EnsureCurvedAssetsAndLayout(ctrl);
-        }
-
-        // 3.5) 自动绑定场景中的弹幕叠加层
-        if (ctrl.danmakuOverlay == null)
-        {
-            ctrl.danmakuOverlay = ctrl.GetComponentInChildren<SleepDanmakuOverlay>(true);
-            if (ctrl.danmakuOverlay == null && playerRoot != null) ctrl.danmakuOverlay = playerRoot.GetComponentInChildren<SleepDanmakuOverlay>(true);
-            if (ctrl.danmakuOverlay == null) ctrl.danmakuOverlay = Object.FindObjectOfType<SleepDanmakuOverlay>(true);
-        }
-
         if (ctrl.stageOnlyMode)
         {
             // 纯舞台模式：优先适配播放器子树内的平面/曲面屏幕；若屏幕独立于播放器外则自动全场景识别最大屏幕
@@ -1151,8 +1133,7 @@ public static class SleepMusicConfigUtility
             EnsureCurvedAssetsAndLayout(ctrl);
         }
 
-        SafeCopyProxyToUdon(ctrl);
-        EditorUtility.SetDirty(ctrl);
+        FinishBinding(ctrl, playerRoot);
         if (ctrl.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(ctrl.gameObject.scene);
 
         string ctrlName = ctrl.playerController != null ? ctrl.playerController.GetType().Name + " (" + ctrl.playerController.name + ")" : (ctrl.rawUdonPlayer != null ? "UdonBehaviour (" + ctrl.rawUdonPlayer.name + ")" : "纯底层 VRCVideoPlayer 模式");
@@ -1204,30 +1185,25 @@ public static class SleepMusicConfigUtility
                 ctrl.playerController = null;
             }
         }
+        var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(ctrl);
+        if (udon)
+        {
+            Undo.RecordObject(udon, Setup);
+            // Legacy prefabs have no table entry. UdonSharp otherwise writes into the default
+            // five-element heap array without adding the per-instance field to publicVariables.
+            if (!udon.publicVariables.TryGetVariableValue<Text[]>("translationLineTexts", out _))
+                udon.publicVariables.TryAddVariable(new VRC.Udon.Common.UdonVariable<Text[]>("translationLineTexts", new Text[5]));
+        }
         UdonSharpEditorUtility.CopyProxyToUdon(ctrl);
-    }
-
-    private static void EnsureInputPrefixInitialized(SleepMusicLyricsController ctrl)
-    {
-        if (ctrl == null || ctrl.urlInputField == null) return;
-        if (VRCUrl.IsNullOrEmpty(ctrl.fixedInputPrefix) || string.IsNullOrEmpty(ctrl.fixedInputPrefix.Get()))
-        {
-            string directUrl = BuildUrl(ctrl.apiDomain, ctrl.directPathTemplate, ctrl.worldId, ctrl.poolName, 0);
-            ctrl.fixedInputPrefix = new VRCUrl(directUrl);
-        }
-        VRCUrl cur = ctrl.urlInputField.GetUrl();
-        if (VRCUrl.IsNullOrEmpty(cur) || string.IsNullOrEmpty(cur.Get()))
-        {
-            Undo.RecordObject(ctrl.urlInputField, "初始化音乐输入框默认直链前缀");
-            ctrl.urlInputField.SetUrl(ctrl.fixedInputPrefix);
-            EditorUtility.SetDirty(ctrl.urlInputField);
-        }
+        SaveChanges(ctrl);
+        if (udon) SaveChanges(udon);
     }
 
     private static UdonSharpBehaviour FindBestPlayerController(SleepMusicLyricsController self)
     {
         string[] preferredNames = { "Core", "TVManager", "YamaPlayerController", "YamaPlayer", "USharpVideoPlayer", "VideoCore", "SyncVideoPlayer" };
         List<UdonSharpBehaviour> all = CollectUdonSharpBehaviours(null);
+        all.RemoveAll(b => !b || b.gameObject.scene != self.gameObject.scene);
         UdonSharpBehaviour fallback = null;
 
         for (int i = 0; i < all.Count; i++)
@@ -1260,23 +1236,27 @@ public static class SleepMusicConfigUtility
         return false;
     }
 
-    private static void TryExtractSubmitEvent(VRCUrlInputField field, SleepMusicLyricsController self, out UdonBehaviour target, out string eventName)
+    private static void TryExtractSubmitEvent(Component field, SleepMusicLyricsController self, out UdonBehaviour target, out string eventName)
     {
         target = null;
         eventName = "";
         UdonBehaviour selfUdon = UdonSharpEditorUtility.GetBackingUdonBehaviour(self);
 
-        SerializedObject so = new SerializedObject(field);
-        SerializedProperty calls = so.FindProperty("m_OnEndEdit.m_PersistentCalls.m_Calls");
+        if (!field) return;
+        using var so = new SerializedObject(field);
+        string evt = field is Button ? "m_OnClick" : "m_OnEndEdit";
+        SerializedProperty calls = so.FindProperty(evt + ".m_PersistentCalls.m_Calls");
         if (calls == null || !calls.isArray) return;
 
         for (int i = 0; i < calls.arraySize; i++)
         {
             SerializedProperty call = calls.GetArrayElementAtIndex(i);
+            if (call.FindPropertyRelative("m_CallState").intValue == 0) continue;
             Object obj = call.FindPropertyRelative("m_Target")?.objectReferenceValue;
             string method = call.FindPropertyRelative("m_MethodName")?.stringValue;
             string strArg = call.FindPropertyRelative("m_Arguments.m_StringArgument")?.stringValue;
 
+            if (field is Button && strArg != "_Submit" && strArg != "ChangeMedia") continue;
             if (obj is UdonBehaviour ub && ub != selfUdon && method == "SendCustomEvent" && !string.IsNullOrEmpty(strArg))
             {
                 target = ub;
@@ -1320,10 +1300,11 @@ public class SleepMusicLyricsControllerEditor : Editor
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
         EditorGUILayout.LabelField("一键接口与音乐池配置", EditorStyles.boldLabel);
 
-        string previewDirect = SleepMusicConfigUtility.BuildUrl(ctrl.apiDomain, ctrl.directPathTemplate, ctrl.worldId, ctrl.poolName, 0);
-        string previewPoll = SleepMusicConfigUtility.BuildUrl(ctrl.apiDomain, ctrl.pollPathTemplate, ctrl.worldId, ctrl.poolName, 0);
-        string previewSlot = SleepMusicConfigUtility.BuildUrl(ctrl.apiDomain, ctrl.slotPathTemplate, ctrl.worldId, ctrl.poolName, 0);
-        string previewCover = SleepMusicConfigUtility.BuildUrl(ctrl.apiDomain, ctrl.coverPathTemplate, ctrl.worldId, ctrl.poolName, 0);
+        string previewDirect = SleepMusicConfigUtility.TryEndpoint(ctrl, out var domain, out var path, out var error)
+            ? SleepMusicConfigUtility.BuildUrl(domain, path, ctrl.worldId, ctrl.poolName, 0) : error;
+        string previewPoll = SleepMusicConfigUtility.BuildUrl(domain, ctrl.pollPathTemplate, ctrl.worldId, ctrl.poolName, 0);
+        string previewSlot = SleepMusicConfigUtility.BuildUrl(domain, ctrl.slotPathTemplate, ctrl.worldId, ctrl.poolName, 0);
+        string previewCover = SleepMusicConfigUtility.BuildUrl(domain, ctrl.coverPathTemplate, ctrl.worldId, ctrl.poolName, 0);
 
         EditorGUILayout.HelpBox(
             "播放器绑定: " + SleepMusicConfigUtility.GetBindingSummary(ctrl) + "\n" +
@@ -1398,9 +1379,10 @@ public class SleepMusicLyricsControllerEditor : Editor
         EditorGUILayout.Space(2);
 
         EditorGUILayout.BeginHorizontal();
-        if (GUILayout.Button("一键替换域名并同步音乐池", GUILayout.Height(30)))
+        using (new EditorGUI.DisabledScope(!string.IsNullOrEmpty(error)))
         {
-            SleepMusicConfigUtility.ApplyAndSync(ctrl);
+            if (GUILayout.Button("一键替换域名并同步音乐池", GUILayout.Height(30)))
+                SleepMusicConfigUtility.ApplyAndSync(ctrl);
         }
         if (GUILayout.Button("恢复默认", GUILayout.Width(82), GUILayout.Height(30)))
         {
@@ -1461,7 +1443,10 @@ public class SleepMusicSettingsWindow : EditorWindow
 
     private void FindController()
     {
-        if (_target == null) _target = SleepMusicConfigUtility.FindSceneController();
+        var selected = Selection.activeGameObject;
+        var stages = selected ? selected.GetComponentsInChildren<SleepMusicLyricsController>(true) : null;
+        _target = stages != null && stages.Length == 1 && !EditorUtility.IsPersistent(stages[0])
+            ? stages[0] : SleepMusicConfigUtility.FindSceneController();
     }
 
     private void OnGUI()
@@ -1501,6 +1486,12 @@ public class SleepMusicSettingsWindow : EditorWindow
         string pollTpl = EditorGUILayout.TextField("轮询接口路径", _target.pollPathTemplate);
         string slotTpl = EditorGUILayout.TextField("槽位音频路径", _target.slotPathTemplate);
         string coverTpl = EditorGUILayout.TextField("GPU 封面路径", _target.coverPathTemplate);
+        if (GUILayout.Button("使用 /play?url= 直链与 /s/{slot}/cover-gpu.png 封面模板"))
+        {
+            directTpl = "/play?url=";
+            coverTpl = "/s/{slot}/cover-gpu.png";
+            GUI.changed = true;
+        }
         EditorGUILayout.EndVertical();
 
         EditorGUILayout.Space(6);
@@ -1529,12 +1520,14 @@ public class SleepMusicSettingsWindow : EditorWindow
         }
 
         EditorGUILayout.Space(8);
-        EditorGUILayout.HelpBox(
+        bool valid = SleepMusicConfigUtility.TryEndpoint(_target, out var host, out var direct, out var error);
+        if (!valid) EditorGUILayout.HelpBox(error, MessageType.Error);
+        else EditorGUILayout.HelpBox(
             "生成预览：\n" +
-            "• 输入前缀: " + SleepMusicConfigUtility.BuildUrl(_target.apiDomain, _target.directPathTemplate, _target.worldId, _target.poolName, 0) + "\n" +
-            "• 轮询地址: " + SleepMusicConfigUtility.BuildUrl(_target.apiDomain, _target.pollPathTemplate, _target.worldId, _target.poolName, 0) + "\n" +
-            "• 音频槽位: " + SleepMusicConfigUtility.BuildUrl(_target.apiDomain, _target.slotPathTemplate, _target.worldId, _target.poolName, 0) + "  (共 " + _target.poolCapacity + " 个)\n" +
-            "• 封面槽位: " + SleepMusicConfigUtility.BuildUrl(_target.apiDomain, _target.coverPathTemplate, _target.worldId, _target.poolName, 0),
+            "• 输入前缀: " + SleepMusicConfigUtility.BuildUrl(host, direct, _target.worldId, _target.poolName, 0) + "\n" +
+            "• 轮询地址: " + SleepMusicConfigUtility.BuildUrl(host, _target.pollPathTemplate, _target.worldId, _target.poolName, 0) + "\n" +
+            "• 音频槽位: " + SleepMusicConfigUtility.BuildUrl(host, _target.slotPathTemplate, _target.worldId, _target.poolName, 0) + "  (共 " + _target.poolCapacity + " 个)\n" +
+            "• 封面槽位: " + SleepMusicConfigUtility.BuildUrl(host, _target.coverPathTemplate, _target.worldId, _target.poolName, 0),
             MessageType.None);
 
         EditorGUILayout.Space(6);
@@ -1546,9 +1539,10 @@ public class SleepMusicSettingsWindow : EditorWindow
         }
         EditorGUILayout.Space(4);
         EditorGUILayout.BeginHorizontal();
-        if (GUILayout.Button("一键替换并同步到场景", GUILayout.Height(34)))
+        using (new EditorGUI.DisabledScope(!valid))
         {
-            SleepMusicConfigUtility.ApplyAndSync(_target);
+            if (GUILayout.Button("一键替换并同步到场景", GUILayout.Height(34)))
+                SleepMusicConfigUtility.ApplyAndSync(_target);
         }
         if (GUILayout.Button("恢复默认配置", GUILayout.Width(120), GUILayout.Height(34)))
         {
@@ -1595,6 +1589,12 @@ public static class SleepMusicPrefabMenu
         }
         GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         Undo.RegisterCreatedObjectUndo(inst, "创建眠境音乐播放器");
+        var ctrl = inst.GetComponentInChildren<SleepMusicLyricsController>(true);
+        if (ctrl)
+        {
+            SleepMusicConfigUtility.EnsureCurvedAssetsAndLayout(ctrl);
+            SleepMusicConfigUtility.SafeCopyProxyToUdon(ctrl);
+        }
         Selection.activeGameObject = inst;
         Debug.Log("[眠境音乐播放器] 已在场景中创建开箱即用播放器，可在 Tools / 眠境音乐播放器 / 接口与音乐池一键配置 中修改域名与池大小。");
     }

@@ -1054,7 +1054,9 @@ public class SleepMusicLyricsController : UdonSharpBehaviour
         if (danmakuOverlay != null) danmakuOverlay.ClearDanmaku();
 
         bool isDanmakuApi = urlText.Contains(PathDanmakuMarker) || urlText.Contains("/v3/vrc?");
-        bool isDirect = (!string.IsNullOrEmpty(directPathTemplate) && urlText.StartsWith(apiDomain + directPathTemplate))
+        // The baked prefix already includes the world and pool substitutions.
+        bool isDirect = (!VRCUrl.IsNullOrEmpty(fixedInputPrefix) && urlText.StartsWith(fixedInputPrefix.Get()))
+            || (!string.IsNullOrEmpty(directPathTemplate) && urlText.StartsWith(apiDomain + directPathTemplate))
             || urlText.Contains(PathDirectMarker) || urlText.Contains("/v4/url");
         bool isVideo = IsKnownVideoUrl(urlText);
 
